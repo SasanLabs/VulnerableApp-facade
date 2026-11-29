@@ -68,31 +68,19 @@ function genericResponseHandler(xmlHttpRequest, callBack, isJson) {
 /**
  * DONOT USE THIS METHOD.
  *
- * Only for VulnerableApp, for easy shortcut (Backward compatibility). Reads the active
- * level's protocol (set in globalUtilityState alongside the other identifiers) to return a
- * ws(s):// handshake URL for a WebSocket level and the usual http path for everything else,
- * so a level's own script calls this one method regardless of transport.
+ * @deprecated Returning a ws(s):// URL for a WebSocket level and an http path for
+ * everything else from one method, based on hidden state, is what let LEVEL_3's own HTTP
+ * session-setup call silently turn into a WebSocket URL once this method became
+ * protocol-aware. Existing callers keep working, but call getHttpUrlForVulnerabilityLevel()
+ * or getWebSocketUrlForVulnerabilityLevel() instead, so the transport is explicit at the
+ * call site rather than depending on the active level's protocol.
  * @returns
  */
 function getUrlForVulnerabilityLevel() {
   let details = window.getCurrentVulnerabilityDetails();
-  if (details.protocol === "WS") {
-    let scheme = window.location.protocol === "https:" ? "wss://" : "ws://";
-    return (
-      scheme +
-      window.location.host +
-      "/VulnerableApp/ws/" +
-      details.activeVulnerabilityIdentifier +
-      "/" +
-      details.activeVulnerabilityLevelIdentifier
-    );
-  }
-  return (
-    "/VulnerableApp/" +
-    details.activeVulnerabilityIdentifier +
-    "/" +
-    details.activeVulnerabilityLevelIdentifier
-  );
+  return details.protocol === "WS"
+    ? getWebSocketUrlForVulnerabilityLevel()
+    : getHttpUrlForVulnerabilityLevel();
 }
 
 function getUrlForVulnerability() {
@@ -105,14 +93,34 @@ function getUrlForVulnerability() {
  *
  * Only for VulnerableApp, for easy shortcut (Backward compatibility). Always the HTTP(S)
  * path, even for a WebSocket level: a level that also exposes a companion REST endpoint
- * (such as a session setup call made before opening its WebSocket) needs this instead of
- * getUrlForVulnerabilityLevel(), which returns a ws(s):// URL for a WebSocket level.
+ * (such as a session setup call made before opening its WebSocket) needs this one.
  * @returns
  */
 function getHttpUrlForVulnerabilityLevel() {
   let details = window.getCurrentVulnerabilityDetails();
   return (
     "/VulnerableApp/" +
+    details.activeVulnerabilityIdentifier +
+    "/" +
+    details.activeVulnerabilityLevelIdentifier
+  );
+}
+
+/**
+ * DONOT USE THIS METHOD.
+ *
+ * Only for VulnerableApp, for easy shortcut (Backward compatibility). Always the ws(s)://
+ * handshake URL for the active level, whatever its protocol: use this to open the
+ * WebSocket itself, never to build a companion HTTP endpoint such as a session setup call.
+ * @returns
+ */
+function getWebSocketUrlForVulnerabilityLevel() {
+  let details = window.getCurrentVulnerabilityDetails();
+  let scheme = window.location.protocol === "https:" ? "wss://" : "ws://";
+  return (
+    scheme +
+    window.location.host +
+    "/VulnerableApp/ws/" +
     details.activeVulnerabilityIdentifier +
     "/" +
     details.activeVulnerabilityLevelIdentifier
@@ -137,6 +145,6 @@ function closeActiveWebSocket() {
 
 function openWebSocketForVulnerabilityLevel() {
   closeActiveWebSocket();
-  activeWebSocket = new WebSocket(getUrlForVulnerabilityLevel());
+  activeWebSocket = new WebSocket(getWebSocketUrlForVulnerabilityLevel());
   return activeWebSocket;
 }
