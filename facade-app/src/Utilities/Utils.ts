@@ -12,7 +12,14 @@ export function getResource(
   isJson: boolean
 ): void {
   fetch(uri)
-    .then((res) => (isJson ? res.json() : res.text()))
+    .then((res) => {
+      if (!res.ok) {
+        throw new Error(
+          "Request to " + uri + " failed with status " + res.status
+        );
+      }
+      return isJson ? res.json() : res.text();
+    })
     .then(
       (result) => {
         callback({ isSuccessful: true, data: result });
