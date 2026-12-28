@@ -59,6 +59,51 @@ describe("appendStaticResourcesToDocument()", () => {
   });
 });
 
+describe("getResource()", () => {
+  // setupTests.ts replaces getResource with a jest.fn() for the component
+  // tests, so pull in the real implementation here.
+  const { getResource } = jest.requireActual("../Utilities/Utils");
+  const originalFetch = (global as any).fetch;
+
+  afterEach(() => {
+    (global as any).fetch = originalFetch;
+  });
+
+  const callGetResource = (isJson: boolean) =>
+    new Promise((resolve) => getResource("/some/uri", resolve, isJson));
+
+  it("should report success with the body when the response is ok", async () => {
+    (global as any).fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve("<p>level content</p>"),
+    });
+    const result: any = await callGetResource(false);
+    expect(result.isSuccessful).toBe(true);
+    expect(result.data).toBe("<p>level content</p>");
+  });
+
+  it("should report failure when the response status is not ok", async () => {
+    (global as any).fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 502,
+      text: () => Promise.resolve("<html>502 Bad Gateway</html>"),
+      json: () => Promise.reject(new Error("not json")),
+    });
+    const result: any = await callGetResource(false);
+    expect(result.isSuccessful).toBe(false);
+    expect(result.data).toBeUndefined();
+  });
+
+  it("should report failure when the request itself fails", async () => {
+    (global as any).fetch = jest
+      .fn()
+      .mockRejectedValue(new Error("network down"));
+    const result: any = await callGetResource(true);
+    expect(result.isSuccessful).toBe(false);
+  });
+});
+
 describe("manipulateDOM()", () => {
   it("should modify the content of an element.", () => {
     document.body.innerHTML = `<div id="parent">
