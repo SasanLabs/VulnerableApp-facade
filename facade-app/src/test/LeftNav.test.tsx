@@ -1,8 +1,15 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import LeftNav from "../Components/LeftNav";
 import testFixture from "./fixtures";
+
+// The drop down that contains the toggle with the given test id.
+const dropDown = (testId: string) =>
+  screen
+    .getByTestId(testId)
+    .closest(".VulnerableApp-Facade-LeftNav-Vulnerability-Level");
 
 describe("LeftNav", () => {
   it("renders correctly", () => {
@@ -27,6 +34,53 @@ describe("LeftNav", () => {
     const container = screen.getByTestId("LEFT_NAV_CONTAINER");
 
     expect(container).toBeInTheDocument();
+  });
+
+  describe("drop downs", () => {
+    const OPEN = "rs-dropdown-expand";
+    const toggle = (testId: string) =>
+      userEvent.click(screen.getByTestId(testId));
+
+    beforeEach(() => {
+      render(<LeftNav globalState={testFixture} setGlobalState={jest.fn()} />);
+    });
+
+    it("closes the open vulnerability when another one is opened", () => {
+      toggle("VulnerableApp.CommandInjection");
+      expect(dropDown("VulnerableApp.CommandInjection")).toHaveClass(OPEN);
+
+      toggle("VulnerableApp.PathTraversal");
+      expect(dropDown("VulnerableApp.PathTraversal")).toHaveClass(OPEN);
+      expect(dropDown("VulnerableApp.CommandInjection")).not.toHaveClass(OPEN);
+    });
+
+    it("closes the open vulnerability of another application", () => {
+      toggle("VulnerableApp.CommandInjection");
+      toggle("VulnerableApp-php.FileUpload");
+
+      expect(dropDown("VulnerableApp-php.FileUpload")).toHaveClass(OPEN);
+      expect(dropDown("VulnerableApp.CommandInjection")).not.toHaveClass(OPEN);
+    });
+
+    it("closes a vulnerability when it is clicked again", () => {
+      toggle("VulnerableApp.CommandInjection");
+      toggle("VulnerableApp.CommandInjection");
+
+      expect(dropDown("VulnerableApp.CommandInjection")).not.toHaveClass(OPEN);
+    });
+
+    it("keeps applications open independently of each other", () => {
+      const application = (name: string) =>
+        screen
+          .getByText(name)
+          .closest(".VulnerableApp-Facade-LeftNav-Application");
+      toggle("VulnerableApp.CommandInjection");
+      userEvent.click(screen.getByText("VulnerableApp-php"));
+
+      expect(application("VulnerableApp")).toHaveClass(OPEN);
+      expect(application("VulnerableApp-php")).toHaveClass(OPEN);
+      expect(dropDown("VulnerableApp.CommandInjection")).toHaveClass(OPEN);
+    });
   });
 
   describe("VulnerableApp nav item", () => {
